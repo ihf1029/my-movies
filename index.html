@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>내가 본 영화</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:#ffffff;
+    color:#222;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
+  header{
+    padding: 20px 16px 12px;
+    border-bottom: 1px solid #eee;
+  }
+  h1{
+    font-size: 20px;
+    margin: 0 0 4px;
+  }
+  .sub{
+    font-size: 13px;
+    color: #888;
+  }
+  .controls{
+    display:flex;
+    justify-content: space-between;
+    align-items:center;
+    padding: 12px 16px;
+    font-size: 13px;
+    color:#666;
+  }
+  select{
+    font-size: 13px;
+    padding: 6px 8px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background:#fff;
+    color:#333;
+  }
+  .list{
+    padding: 0 16px 100px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .card{
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 10px;
+    cursor:pointer;
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+  }
+  .card:active{ background:#fafafa; }
+  .poster{
+    width: 56px;
+    height: 84px;
+    flex-shrink:0;
+    border-radius:6px;
+    object-fit:cover;
+    background:#f0f0f0;
+  }
+  .poster-placeholder{
+    width:56px;
+    height:84px;
+    flex-shrink:0;
+    border-radius:6px;
+    background:#eee;
+    color:#bbb;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:20px;
+    font-weight:600;
+  }
+  .card-body{ flex:1; min-width:0; }
+  .card-title{
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .card-meta{
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 6px;
+  }
+  .stars{ color:#f2b400; font-size:14px; letter-spacing:2px; }
+  .star-off{ color:#ddd; }
+  .card-note{
+    font-size: 13px;
+    color:#555;
+    margin-top:6px;
+    line-height:1.4;
+  }
+  .empty{
+    text-align:center;
+    padding: 60px 20px;
+    color:#999;
+    font-size:14px;
+  }
+  .fab{
+    position:fixed;
+    right:18px;
+    bottom:22px;
+    background:#222;
+    color:#fff;
+    border:none;
+    border-radius: 24px;
+    padding: 14px 20px;
+    font-size:14px;
+    cursor:pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+  .overlay{
+    position:fixed; inset:0;
+    background: rgba(0,0,0,0.35);
+    display:none;
+    align-items:flex-end;
+    justify-content:center;
+    z-index:50;
+  }
+  .overlay.open{ display:flex; }
+  @media (min-width:640px){ .overlay{ align-items:center; } }
+  .sheet{
+    background:#fff;
+    width:100%;
+    max-width:420px;
+    max-height:88vh;
+    overflow-y:auto;
+    padding: 20px 18px 22px;
+    border-radius: 14px 14px 0 0;
+  }
+  @media (min-width:640px){ .sheet{ border-radius:14px; } }
+  .sheet-title{
+    font-size:16px;
+    font-weight:600;
+    margin-bottom: 14px;
+  }
+  .field{ margin-top:12px; }
+  .field label{
+    display:block;
+    font-size:13px;
+    color:#666;
+    margin-bottom:5px;
+  }
+  .field input, .field textarea{
+    width:100%;
+    border:1px solid #ddd;
+    border-radius:8px;
+    padding:9px 10px;
+    font-size:14px;
+    font-family: inherit;
+  }
+  .field textarea{ resize:vertical; min-height:56px; }
+  .rating-picker{ display:flex; gap:6px; margin-top:2px; }
+  .rating-picker button{
+    background:none; border:none; font-size:24px; cursor:pointer; color:#ddd; padding:2px;
+  }
+  .rating-picker button.on{ color:#f2b400; }
+  .actions{ display:flex; gap:8px; margin-top:20px; }
+  .btn{
+    flex:1;
+    padding:11px;
+    border-radius:8px;
+    font-size:14px;
+    text-align:center;
+    cursor:pointer;
+    border:1px solid transparent;
+  }
+  .btn-primary{ background:#222; color:#fff; }
+  .btn-ghost{ background:#fff; color:#555; border-color:#ddd; }
+  .btn-danger{ background:#fff; color:#c0392b; border-color:#f0c6c0; }
+  .close-x{
+    text-align:right;
+    font-size:13px;
+    color:#999;
+    cursor:pointer;
+    margin-bottom:6px;
+  }
+  .status{
+    text-align:center;
+    font-size:12px;
+    color:#bbb;
+    padding-bottom:12px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>내가 본 영화</h1>
+  <div class="sub">본 영화와 평점을 기록해요</div>
+</header>
+
+<div class="controls">
+  <span id="countLine">0편 등록됨</span>
+  <select id="sortSelect">
+    <option value="added_desc">최근 추가순</option>
+    <option value="rating_desc">평점 높은순</option>
+    <option value="rating_asc">평점 낮은순</option>
+    <option value="year_desc">최신 연도순</option>
+    <option value="year_asc">오래된 연도순</option>
+    <option value="title_asc">제목순</option>
+  </select>
+</div>
+
+<div class="list" id="list"></div>
+<div class="status" id="statusLine"></div>
+
+<button class="fab" id="openAdd">+ 영화 추가</button>
+
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <div class="close-x" id="closeSheet">닫기 ✕</div>
+    <div class="sheet-title" id="sheetTitle">영화 추가</div>
+
+    <div class="field">
+      <label>포스터 (선택)</label>
+      <input type="file" accept="image/*" id="f_poster">
+      <div style="margin-top:8px;">
+        <img id="posterPreview" style="display:none; width:80px; height:120px; object-fit:cover; border-radius:6px;">
+      </div>
+    </div>
+    <div class="field">
+      <label>제목</label>
+      <input type="text" id="f_title" placeholder="예: 화양연화">
+    </div>
+    <div class="field">
+      <label>감독</label>
+      <input type="text" id="f_director" placeholder="예: 왕가위">
+    </div>
+    <div class="field">
+      <label>연도</label>
+      <input type="text" id="f_year" placeholder="예: 2000" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label>내 평점</label>
+      <div class="rating-picker" id="ratingPicker">
+        <button data-v="1">★</button>
+        <button data-v="2">★</button>
+        <button data-v="3">★</button>
+        <button data-v="4">★</button>
+        <button data-v="5">★</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>한줄 감상 (선택)</label>
+      <textarea id="f_note" placeholder="기억에 남는 점을 적어보세요"></textarea>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-danger" id="deleteBtn" style="display:none;">삭제</button>
+      <button class="btn btn-ghost" id="cancelBtn">취소</button>
+      <button class="btn btn-primary" id="saveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'exhibition_movies_v1'; // keep same key so prior entries carry over
+  let movies = [];
+  let editingId = null;
+  let currentRating = 0;
+  let currentPoster = null;
+
+  const listEl = document.getElementById('list');
+  const countLine = document.getElementById('countLine');
+  const statusLine = document.getElementById('statusLine');
+  const overlay = document.getElementById('overlay');
+  const sheetTitle = document.getElementById('sheetTitle');
+  const deleteBtn = document.getElementById('deleteBtn');
+  const ratingPicker = document.getElementById('ratingPicker');
+  const sortSelect = document.getElementById('sortSelect');
+
+  function uid(){ return 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
+
+  function resizeImageFile(file){
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = (e)=>{
+        const img = new Image();
+        img.onload = ()=>{
+          const maxW = 300;
+          const scale = Math.min(1, maxW / img.width);
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const posterInput = document.getElementById('f_poster');
+  const posterPreview = document.getElementById('posterPreview');
+  posterInput.addEventListener('change', async ()=>{
+    const file = posterInput.files[0];
+    if(!file) return;
+    try{
+      currentPoster = await resizeImageFile(file);
+      posterPreview.src = currentPoster;
+      posterPreview.style.display = 'block';
+    }catch(e){
+      statusLine.textContent = '이미지를 불러오지 못했어요';
+    }
+  });
+
+  function loadMovies(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      movies = raw ? JSON.parse(raw) : [];
+    }catch(e){
+      movies = [];
+    }
+    render();
+  }
+
+  function saveMovies(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(movies));
+      statusLine.textContent = '';
+    }catch(e){
+      statusLine.textContent = '저장 실패 (용량이 꽉 찼을 수 있어요)';
+    }
+  }
+
+  function starString(rating){
+    let s = '';
+    for(let i=1;i<=5;i++) s += i<=rating ? '★' : '<span class="star-off">★</span>';
+    return s;
+  }
+
+  function sortedMovies(){
+    const arr = movies.slice();
+    const mode = sortSelect.value;
+    if(mode==='added_desc') arr.sort((a,b)=> b.added - a.added);
+    else if(mode==='rating_desc') arr.sort((a,b)=> b.rating - a.rating || b.added - a.added);
+    else if(mode==='rating_asc') arr.sort((a,b)=> a.rating - b.rating || b.added - a.added);
+    else if(mode==='year_desc') arr.sort((a,b)=> (parseInt(b.year)||0) - (parseInt(a.year)||0));
+    else if(mode==='year_asc') arr.sort((a,b)=> (parseInt(a.year)||0) - (parseInt(b.year)||0));
+    else if(mode==='title_asc') arr.sort((a,b)=> a.title.localeCompare(b.title));
+    return arr;
+  }
+
+  function escapeHtml(str){
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+  }
+
+  function render(){
+    const list = sortedMovies();
+    countLine.textContent = list.length + '편 등록됨';
+
+    if(list.length === 0){
+      listEl.innerHTML = '<div class="empty">아직 등록된 영화가 없어요.<br>오른쪽 아래 버튼으로 첫 영화를 추가해보세요.</div>';
+      return;
+    }
+    listEl.innerHTML = '';
+    list.forEach(m=>{
+      const card = document.createElement('div');
+      card.className = 'card';
+      const posterHtml = m.poster
+        ? '<img class="poster" src="' + m.poster + '">'
+        : '<div class="poster-placeholder">' + escapeHtml((m.title||'?').charAt(0).toUpperCase()) + '</div>';
+      card.innerHTML =
+        posterHtml +
+        '<div class="card-body">' +
+          '<div class="card-title">' + escapeHtml(m.title) + '</div>' +
+          '<div class="card-meta">' + escapeHtml(m.director || '감독 미상') + (m.year ? ' · ' + escapeHtml(m.year) : '') + '</div>' +
+          '<div class="stars">' + starString(m.rating) + '</div>' +
+          (m.note ? '<div class="card-note">' + escapeHtml(m.note) + '</div>' : '') +
+        '</div>';
+      card.addEventListener('click', ()=> openEdit(m.id));
+      listEl.appendChild(card);
+    });
+  }
+
+  function setRatingUI(v){
+    currentRating = v;
+    [...ratingPicker.children].forEach(btn=>{
+      btn.classList.toggle('on', parseInt(btn.dataset.v) <= v);
+    });
+  }
+
+  ratingPicker.addEventListener('click', (e)=>{
+    if(e.target.tagName === 'BUTTON') setRatingUI(parseInt(e.target.dataset.v));
+  });
+
+  function openAddSheet(){
+    editingId = null;
+    currentPoster = null;
+    sheetTitle.textContent = '영화 추가';
+    document.getElementById('f_title').value = '';
+    document.getElementById('f_director').value = '';
+    document.getElementById('f_year').value = '';
+    document.getElementById('f_note').value = '';
+    posterInput.value = '';
+    posterPreview.style.display = 'none';
+    setRatingUI(0);
+    deleteBtn.style.display = 'none';
+    overlay.classList.add('open');
+  }
+
+  function openEdit(id){
+    const m = movies.find(x=>x.id===id);
+    if(!m) return;
+    editingId = id;
+    currentPoster = m.poster || null;
+    sheetTitle.textContent = '영화 수정';
+    document.getElementById('f_title').value = m.title;
+    document.getElementById('f_director').value = m.director || '';
+    document.getElementById('f_year').value = m.year || '';
+    document.getElementById('f_note').value = m.note || '';
+    posterInput.value = '';
+    if(currentPoster){
+      posterPreview.src = currentPoster;
+      posterPreview.style.display = 'block';
+    }else{
+      posterPreview.style.display = 'none';
+    }
+    setRatingUI(m.rating || 0);
+    deleteBtn.style.display = 'block';
+    overlay.classList.add('open');
+  }
+
+  function closeSheetFn(){ overlay.classList.remove('open'); }
+
+  document.getElementById('openAdd').addEventListener('click', openAddSheet);
+  document.getElementById('closeSheet').addEventListener('click', closeSheetFn);
+  document.getElementById('cancelBtn').addEventListener('click', closeSheetFn);
+  overlay.addEventListener('click', (e)=>{ if(e.target===overlay) closeSheetFn(); });
+
+  document.getElementById('saveBtn').addEventListener('click', async ()=>{
+    const title = document.getElementById('f_title').value.trim();
+    if(!title){ document.getElementById('f_title').focus(); return; }
+    const director = document.getElementById('f_director').value.trim();
+    const year = document.getElementById('f_year').value.trim();
+    const note = document.getElementById('f_note').value.trim();
+
+    if(editingId){
+      const m = movies.find(x=>x.id===editingId);
+      m.title=title; m.director=director; m.year=year; m.note=note; m.rating=currentRating; m.poster=currentPoster;
+    }else{
+      movies.push({ id:uid(), title, director, year, note, rating:currentRating, poster:currentPoster, added:Date.now() });
+    }
+    await saveMovies();
+    render();
+    closeSheetFn();
+  });
+
+  deleteBtn.addEventListener('click', async ()=>{
+    if(!editingId) return;
+    movies = movies.filter(x=>x.id!==editingId);
+    await saveMovies();
+    render();
+    closeSheetFn();
+  });
+
+  sortSelect.addEventListener('change', render);
+
+  loadMovies();
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
